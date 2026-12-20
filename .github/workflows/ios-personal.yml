@@ -24,17 +24,17 @@ jobs:
 
       - name: Descargar ISO GZLE01
         run: |
-          curl -L "${{ github.event.inputs.iso_url }}" -o game.iso
+          curl -L "${{ github.event.inputs.iso_url }}" -o /tmp/game.iso
 
       - name: Compilar IPA de BlueWake
+        env:
+          LDFLAGS: "-Wl,-ld_classic"
         run: |
           chmod +x scripts/builder/build.sh
-          scripts/builder/build.sh "game.iso" --conservative --ipa BlueWake.ipa
+          scripts/builder/build.sh "/tmp/game.iso" --no-train --conservative --ipa /tmp/BlueWake.ipa
 
       - name: Guardar IPA generado
         uses: actions/upload-artifact@v4
         with:
           name: BlueWake-iOS-IPA
-          path: |
-            BlueWake.ipa
-            **/*.ipa
+          path: /tmp/BlueWake.ipa
