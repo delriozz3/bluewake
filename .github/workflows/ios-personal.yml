@@ -1,0 +1,38 @@
+name: Build Personal iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      iso_url:
+        description: 'Enlace directo de la ISO en Pixeldrain'
+        required: true
+        type: string
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - name: Descargar codigo fuente
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Instalar dependencias de compilacion
+        run: |
+          brew install cmake ninja
+
+      - name: Descargar ISO GZLE01
+        run: |
+          curl -L "${{ github.event.inputs.iso_url }}" -o game.iso
+
+      - name: Compilar IPA de BlueWake
+        run: |
+          chmod +x scripts/builder/build.sh
+          scripts/builder/build.sh "game.iso" --ipa BlueWake.ipa
+
+      - name: Guardar IPA generado
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlueWake-iOS-IPA
+          path: BlueWake.ipa
