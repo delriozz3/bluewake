@@ -29,7 +29,7 @@ jobs:
       - name: Compilar IPA de BlueWake
         run: |
           chmod +x scripts/builder/build.sh
-          scripts/builder/build.sh "game.iso" --ipa BlueWake.ipa
+          scripts/builder/build.sh "game.iso" --conservative --ipa BlueWake.ipa
 
       - name: Guardar IPA generado
         uses: actions/upload-artifact@v4
