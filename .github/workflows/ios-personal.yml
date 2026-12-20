@@ -11,7 +11,7 @@ on:
 jobs:
   build-ios:
     runs-on: macos-latest
-    timeout-minutes: 120
+    timeout-minutes: 350
     steps:
       - name: Descargar codigo fuente
         uses: actions/checkout@v4
@@ -35,4 +35,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: BlueWake-iOS-IPA
-          path: BlueWake.ipa
+          path: |
+            BlueWake.ipa
+            **/*.ipa
