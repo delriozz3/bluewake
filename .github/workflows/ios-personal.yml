@@ -43,6 +43,8 @@ jobs:
           fi
 
       - name: Compilar IPA de BlueWake
+        timeout-minutes: 220
+        continue-on-error: true
         env:
           LDFLAGS: "-Wl,-ld_classic"
           CMAKE_C_COMPILER_LAUNCHER: "ccache"
@@ -50,7 +52,7 @@ jobs:
           CMAKE_BUILD_PARALLEL_LEVEL: "2"
         run: |
           chmod +x scripts/builder/build.sh
-          timeout 13200 scripts/builder/build.sh "/tmp/game.iso" --no-train --conservative --ipa /tmp/BlueWake.ipa || true
+          scripts/builder/build.sh "/tmp/game.iso" --no-train --conservative --ipa /tmp/BlueWake.ipa
           ccache --show-stats
 
       - name: Guardar cache de compilacion
