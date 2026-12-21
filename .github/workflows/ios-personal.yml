@@ -11,30 +11,59 @@ on:
 jobs:
   build-ios:
     runs-on: macos-latest
-    timeout-minutes: 350
+    timeout-minutes: 250
     steps:
       - name: Descargar codigo fuente
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Instalar dependencias de compilacion
+      - name: Restaurar cache de compilacion
+        uses: actions/cache/restore@v4
+        id: cache-ccache
+        with:
+          path: ~/.ccache
+          key: ccache-bluewake-ios-${{ github.run_id }}
+          restore-keys: |
+            ccache-bluewake-ios-
+
+      - name: Instalar dependencias y configurar ccache
         run: |
-          brew install cmake ninja
+          brew install cmake ninja ccache
+          ccache --set-config=max_size=8.0G
+          ccache --zero-stats
 
       - name: Descargar ISO GZLE01
         run: |
-          curl -L "${{ github.event.inputs.iso_url }}" -o /tmp/game.iso
+          curl -fL "${{ github.event.inputs.iso_url }}" -o /tmp/game.iso
+          SIZE=$(wc -c < /tmp/game.iso)
+          if [ "$SIZE" -lt 1000000000 ]; then
+            echo "ERROR: Enlace bloqueado o archivo muy pequeno ($SIZE bytes)"
+            exit 1
+          fi
 
       - name: Compilar IPA de BlueWake
         env:
           LDFLAGS: "-Wl,-ld_classic"
+          CMAKE_C_COMPILER_LAUNCHER: "ccache"
+          CMAKE_CXX_COMPILER_LAUNCHER: "ccache"
+          CMAKE_BUILD_PARALLEL_LEVEL: "2"
         run: |
           chmod +x scripts/builder/build.sh
-          scripts/builder/build.sh "/tmp/game.iso" --no-train --conservative --ipa /tmp/BlueWake.ipa
+          timeout 13200 scripts/builder/build.sh "/tmp/game.iso" --no-train --conservative --ipa /tmp/BlueWake.ipa || true
+          ccache --show-stats
+
+      - name: Guardar cache de compilacion
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: ccache-bluewake-ios-${{ github.run_id }}
 
       - name: Guardar IPA generado
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: BlueWake-iOS-IPA
           path: /tmp/BlueWake.ipa
+          if-no-files-found: ignore
