@@ -22,7 +22,7 @@ jobs:
         uses: actions/cache/restore@v4
         id: cache-ccache
         with:
-          path: ~/.ccache
+          path: ~/Library/Caches/ccache
           key: ccache-bluewake-ios-${{ github.run_id }}
           restore-keys: |
             ccache-bluewake-ios-
@@ -30,6 +30,8 @@ jobs:
       - name: Instalar dependencias y configurar ccache
         run: |
           brew install cmake ninja ccache
+          mkdir -p ~/Library/Caches/ccache
+          ccache --set-config=cache_dir=$HOME/Library/Caches/ccache
           ccache --set-config=max_size=8.0G
           ccache --zero-stats
 
@@ -43,7 +45,7 @@ jobs:
           fi
 
       - name: Compilar IPA de BlueWake
-        timeout-minutes: 220
+        timeout-minutes: 180
         continue-on-error: true
         env:
           LDFLAGS: "-Wl,-ld_classic"
@@ -59,7 +61,7 @@ jobs:
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: ~/.ccache
+          path: ~/Library/Caches/ccache
           key: ccache-bluewake-ios-${{ github.run_id }}
 
       - name: Guardar IPA generado
