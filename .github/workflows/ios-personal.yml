@@ -22,7 +22,7 @@ jobs:
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake ninja-build clang lld llvm python3 python3-pip unzip zip curl
+          sudo apt-get install -y build-essential cmake ninja-build clang lld llvm python3 python3-pip unzip zip curl jq
 
       - name: Cache build directory
         uses: actions/cache@v4
@@ -37,15 +37,16 @@ jobs:
       - name: Download GZLE01 ISO
         run: |
           mkdir -p disc
-          curl -L "${{ inputs.iso_url }}" -o disc/GZLE01.iso
+          curl -fL "${{ inputs.iso_url }}" -o disc/GZLE01.iso
           ls -lh disc/GZLE01.iso
 
       - name: Download latest unsigned iOS base IPA
         run: |
           mkdir -p base_app
-          LATEST_IPA_URL=$(curl -s https://github.com | grep "browser_download_url.*ios-unsigned.ipa" | cut -d '"' -f 4)
+          LATEST_IPA_URL=$(curl -s https://github.com | jq -r '.assets[] | select(.name | endswith("ios-unsigned.ipa")) | .browser_download_url')
           echo "Descargando IPA base: $LATEST_IPA_URL"
-          curl -L "$LATEST_IPA_URL" -o base_app/BlueWake-ios-unsigned.ipa
+          curl -fL "$LATEST_IPA_URL" -o base_app/BlueWake-ios-unsigned.ipa
+          ls -lh base_app/BlueWake-ios-unsigned.ipa
 
       - name: Build personal iOS IPA with PadMint
         run: |
