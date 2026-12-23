@@ -4,70 +4,53 @@ on:
   workflow_dispatch:
     inputs:
       iso_url:
-        description: 'Enlace directo de la ISO en Pixeldrain'
+        description: 'Enlace directo a tu GZLE01.iso (USA Rev 0 - 1.46 GB)'
         required: true
         type: string
 
 jobs:
   build-ios:
-    runs-on: macos-15
-    timeout-minutes: 250
+    runs-on: macos-15-intel
+    timeout-minutes: 360
+
     steps:
-      - name: Descargar codigo fuente
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Restaurar cache de compilacion
-        uses: actions/cache/restore@v4
-        id: cache-ccache
+      - name: Install build dependencies
+        run: |
+          brew install cmake ninja
+
+      - name: Cache build directory
+        uses: actions/cache@v4
         with:
-          path: ~/Library/Caches/ccache
-          key: ccache-bluewake-ios-${{ github.run_id }}
+          path: |
+            build
+            ~/.cache
+          key: bluewake-ios-intel-${{ github.sha }}
           restore-keys: |
-            ccache-bluewake-ios-
+            bluewake-ios-intel-
 
-      - name: Instalar dependencias y configurar ccache
+      - name: Download GZLE01 ISO
         run: |
-          brew install cmake ninja ccache
-          mkdir -p ~/Library/Caches/ccache
-          ccache --set-config=cache_dir=$HOME/Library/Caches/ccache
-          ccache --set-config=max_size=8.0G
-          ccache --zero-stats
+          mkdir -p disc
+          curl -L "${{ inputs.iso_url }}" -o disc/GZLE01.iso
+          ls -lh disc/GZLE01.iso
 
-      - name: Descargar ISO GZLE01
-        run: |
-          curl -fL "${{ github.event.inputs.iso_url }}" -o /tmp/game.iso
-          SIZE=$(wc -c < /tmp/game.iso)
-          if [ "$SIZE" -lt 1000000000 ]; then
-            echo "ERROR: Enlace bloqueado o archivo muy pequeno ($SIZE bytes)"
-            exit 1
-          fi
-
-      - name: Compilar IPA de BlueWake
-        timeout-minutes: 180
-        continue-on-error: true
-        env:
-          LDFLAGS: "-Wl,-ld_classic"
-          CMAKE_C_COMPILER_LAUNCHER: "ccache"
-          CMAKE_CXX_COMPILER_LAUNCHER: "ccache"
-          CMAKE_BUILD_PARALLEL_LEVEL: "2"
+      - name: Verify ISO and generate source
         run: |
           chmod +x scripts/builder/build.sh
-          scripts/builder/build.sh "/tmp/game.iso" --no-train --conservative --ipa /tmp/BlueWake.ipa
-          ccache --show-stats
+          scripts/builder/build.sh "disc/GZLE01.iso" --source-only
 
-      - name: Guardar cache de compilacion
-        if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: ~/Library/Caches/ccache
-          key: ccache-bluewake-ios-${{ github.run_id }}
+      - name: Build unsigned iOS IPA
+        run: |
+          scripts/builder/build.sh "disc/GZLE01.iso" --ipa build/BlueWake.ipa
 
-      - name: Guardar IPA generado
-        if: always()
+      - name: Upload BlueWake IPA
         uses: actions/upload-artifact@v4
         with:
           name: BlueWake-iOS-IPA
-          path: /tmp/BlueWake.ipa
-          if-no-files-found: ignore
+          path: build/BlueWake.ipa
+          retention-days: 5
