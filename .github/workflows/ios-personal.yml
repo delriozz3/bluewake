@@ -54,6 +54,7 @@ jobs:
           mkdir -p work
           python3 scripts/builder/padmint.py "disc/GZLE01.iso" \
             --app "base_app/BlueWake-ios-unsigned.ipa" \
+            --train-pgo \
             --out "work" \
             --jobs $(nproc) \
             --ipa "work/BlueWake-personal.ipa"
