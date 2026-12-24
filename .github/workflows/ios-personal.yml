@@ -1,4 +1,4 @@
-name: Build BlueWake iOS via Linux
+name: Build Personal iOS IPA
 
 on:
   workflow_dispatch:
@@ -9,9 +9,9 @@ on:
         type: string
 
 jobs:
-  build-ios-linux:
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 240
 
     steps:
       - name: Checkout repository
@@ -19,20 +19,19 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install Linux build dependencies
+      - name: Install build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential cmake ninja-build clang lld llvm python3 python3-pip unzip zip curl
+          brew install cmake ninja
 
       - name: Cache build directory
         uses: actions/cache@v4
         with:
           path: |
-            work
+            build
             ~/.cache
-          key: bluewake-linux-ios-${{ github.sha }}
+          key: bluewake-ios-m1-${{ github.sha }}
           restore-keys: |
-            bluewake-linux-ios-
+            bluewake-ios-m1-
 
       - name: Download GZLE01 ISO
         run: |
@@ -40,28 +39,18 @@ jobs:
           curl -fL "${{ inputs.iso_url }}" -o disc/GZLE01.iso
           ls -lh disc/GZLE01.iso
 
-      - name: Download latest unsigned iOS base IPA
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify ISO and generate source
         run: |
-          mkdir -p base_app
-          gh release download -R chrissotraidis/bluewake -p "*ios-unsigned.ipa" -D base_app
-          mv base_app/*ios-unsigned.ipa base_app/BlueWake-ios-unsigned.ipa
-          ls -lh base_app/BlueWake-ios-unsigned.ipa
+          chmod +x scripts/builder/build.sh
+          scripts/builder/build.sh "disc/GZLE01.iso" --source-only
 
-      - name: Build personal iOS IPA with PadMint
+      - name: Build unsigned iOS IPA
         run: |
-          mkdir -p work
-          python3 scripts/builder/padmint.py "disc/GZLE01.iso" \
-            --app "base_app/BlueWake-ios-unsigned.ipa" \
-            --train-pgo \
-            --out "work" \
-            --jobs $(nproc) \
-            --ipa "work/BlueWake-personal.ipa"
+          scripts/builder/build.sh "disc/GZLE01.iso" --ipa build/BlueWake.ipa
 
-      - name: Upload Personal BlueWake IPA
+      - name: Upload BlueWake IPA
         uses: actions/upload-artifact@v4
         with:
-          name: BlueWake-iOS-Personal-IPA
-          path: work/BlueWake-personal.ipa
+          name: BlueWake-iOS-IPA
+          path: build/BlueWake.ipa
           retention-days: 5
